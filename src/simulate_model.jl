@@ -1,0 +1,239 @@
+function simulate_model_participants(
+    m::SearchModel, 
+    sol::NamedTuple;
+    num_individuals::Int = NIND,
+    flag_seed::Bool = true,
+    initial_state = "U"
+)
+
+    # Set seed
+    if flag_seed
+        Random.seed!(MY_SEED)
+    end
+
+    # Unpacking parameters
+    @unpack λU, λE, λSE, δU, δE, δSE, ηE, ηSE, Gdist, Rdist, b, ρ, xgrid, N = m
+
+    # Interpolating value functions
+    U = sol.U
+    E = LinearInterpolation(xgrid, sol.E, extrapolation_bc=Line())
+    SE = LinearInterpolation(xgrid, sol.SE, extrapolation_bc=Line())
+
+    # Distributions
+    GT = truncated(Gdist, xgrid[1], xgrid[N])
+    RT = truncated(Rdist, xgrid[1], xgrid[N])
+
+    # Initialize arrays
+    EE = Matrix{Float64}(undef, num_individuals, NPER) # labor market state
+    DE = Matrix{Float64}(undef, num_individuals, NPER) # change in labor market state
+    WW = Matrix{Float64}(undef, num_individuals, NPER) # wages/earningns
+    DD = Matrix{Float64}(undef, num_individuals, NPER) # ongoing duration
+    VV = Matrix{Float64}(undef, num_individuals, NPER) # value function
+
+    # Labor market status
+    # 0: Unemployed
+    # 1: Employed
+    # 2: Self-employed 
+
+    # initial state
+    if initial_state == "U"
+        EE[:, 1] .= 0.0
+        DE[:, 1] .= 0.0
+        WW[:, 1] .= b
+        DD[:, 1] .= 0.0
+        VV[:, 1] .= U
+    elseif initial_state == "E"
+        EE[:, 1] .= 1.0
+        DE[:, 1] .= 0.0
+        wages_init = rand(GT, num_individuals)
+        WW[:, 1] .= wages_init
+        DD[:, 1] .= 0.0
+        VV[:, 1] .= E.(wages_init)
+    elseif initial_state == "SE"
+        EE[:, 1] .= 2.0
+        DE[:, 1] .= 0.0
+        wages_init = rand(RT, num_individuals)
+        WW[:, 1] .= wages_init
+        DD[:, 1] .= 0.0
+        VV[:, 1] .= SE.(wages_init)
+    else
+        error("Invalid initial state specified.")
+    end
+
+    # Vectorized simulation - process all individuals simultaneously
+    for t in 2:NPER
+        
+        # Generate all random numbers at once
+        shocks = rand(num_individuals)
+        offers_G = rand(GT, num_individuals)
+        offers_R = rand(RT, num_individuals)
+        
+        # Get current state vectors
+        state_prev = @view EE[:, t-1]
+        wage_prev = @view WW[:, t-1] 
+        duration_prev = @view DD[:, t-1]
+        
+        # Initialize current state as previous (no change default)
+        EE[:, t] .= state_prev
+        WW[:, t] .= wage_prev
+        DD[:, t] .= duration_prev .+ 1.0
+        DE[:, t] .= 0.0
+        VV[:, t] .= @view VV[:, t-1]
+        
+        # Unemployed (state 0) transitions
+        unemployed = state_prev .== 0.0
+        if any(unemployed)
+            u_shocks = shocks[unemployed]
+            
+            # Job offers from employment 
+            job_offer = u_shocks .<= λU * DT
+            if any(job_offer)
+                u_indices = findall(unemployed)
+                job_indices = u_indices[job_offer]
+                accept = E.(offers_G[job_indices]) .>= U
+                
+                accepted_indices = job_indices[accept]
+                EE[accepted_indices, t] .= 1.0
+                WW[accepted_indices, t] .= offers_G[accepted_indices] 
+                DD[accepted_indices, t] .= 0.0
+                DE[accepted_indices, t] .= 1.0
+                VV[accepted_indices, t] .= E.(WW[accepted_indices, t])
+            end
+            
+            # Self-employment offers
+            se_offer = (u_shocks .> λU * DT) .& (u_shocks .<= λU * DT + δU * DT)
+            if any(se_offer)
+                u_indices = findall(unemployed) 
+                se_indices = u_indices[se_offer]
+                accept = SE.(offers_R[se_indices]) .>= U
+                
+                accepted_indices = se_indices[accept]
+                EE[accepted_indices, t] .= 2.0
+                WW[accepted_indices, t] .= offers_R[accepted_indices]
+                DD[accepted_indices, t] .= 0.0 
+                DE[accepted_indices, t] .= 1.0
+                VV[accepted_indices, t] .= SE.(WW[accepted_indices, t])
+            end
+        end
+        
+        # Employed (state 1) transitions
+        employed = state_prev .== 1.0
+        if any(employed)
+            e_indices = findall(employed)
+            e_wages = wage_prev[employed]
+            e_shocks = shocks[employed]
+            
+            # Job destruction
+            destroy = e_shocks .<= ηE.(e_wages) .* DT
+            if any(destroy)
+                destroyed_indices = e_indices[destroy]
+                EE[destroyed_indices, t] .= 0.0
+                WW[destroyed_indices, t] .= b
+                DD[destroyed_indices, t] .= 0.0
+                DE[destroyed_indices, t] .= 1.0
+                VV[destroyed_indices, t] .= U
+            end
+            
+            # Transition to self-employment
+            to_se = (e_shocks .> ηE.(e_wages) .* DT) .& 
+                    (e_shocks .<= ηE.(e_wages) .* DT .+ δE * DT)
+            if any(to_se)
+                se_indices = e_indices[to_se]
+                current_values = E.(e_wages[to_se])
+                accept = SE.(offers_R[se_indices]) .>= current_values
+                
+                accepted_indices = se_indices[accept]
+                EE[accepted_indices, t] .= 2.0
+                WW[accepted_indices, t] .= offers_R[accepted_indices]
+                DD[accepted_indices, t] .= 0.0
+                DE[accepted_indices, t] .= 1.0 
+                VV[accepted_indices, t] .= SE.(WW[accepted_indices, t])
+            end
+            
+            # Job-to-job mobility 
+            job_move = (e_shocks .> ηE.(e_wages) .* DT .+ δE * DT) .&
+                       (e_shocks .<= ηE.(e_wages) .* DT .+ δE * DT .+ λE * DT)
+            if any(job_move)
+                move_indices = e_indices[job_move]
+                current_values = E.(e_wages[job_move])
+                accept = E.(offers_G[move_indices]) .>= current_values
+                
+                accepted_indices = move_indices[accept]
+                EE[accepted_indices, t] .= 1.0
+                WW[accepted_indices, t] .= offers_G[accepted_indices]
+                DD[accepted_indices, t] .= 0.0
+                DE[accepted_indices, t] .= 1.0
+                VV[accepted_indices, t] .= E.(WW[accepted_indices, t])
+            end
+        end
+        
+        # Self-employed (state 2) transitions  
+        self_employed = state_prev .== 2.0
+        if any(self_employed)
+            se_indices = findall(self_employed)
+            se_wages = wage_prev[self_employed]
+            se_shocks = shocks[self_employed]
+            
+            # Exit to unemployment
+            exit_u = se_shocks .<= ηSE.(se_wages) .* DT
+            if any(exit_u)
+                exit_indices = se_indices[exit_u]
+                EE[exit_indices, t] .= 0.0
+                WW[exit_indices, t] .= b
+                DD[exit_indices, t] .= 0.0
+                DE[exit_indices, t] .= 1.0
+                VV[exit_indices, t] .= U
+            end
+            
+            # Self-employment mobility
+            se_move = (se_shocks .> ηSE.(se_wages) .* DT) .&
+                      (se_shocks .<= ηSE.(se_wages) .* DT .+ δSE * DT)
+            if any(se_move)
+                move_indices = se_indices[se_move] 
+                current_values = SE.(se_wages[se_move])
+                accept = SE.(offers_R[move_indices]) .>= current_values
+                
+                accepted_indices = move_indices[accept]
+                EE[accepted_indices, t] .= 2.0
+                WW[accepted_indices, t] .= offers_R[accepted_indices]
+                DD[accepted_indices, t] .= 0.0
+                DE[accepted_indices, t] .= 1.0
+                VV[accepted_indices, t] .= SE.(WW[accepted_indices, t])
+            end
+            
+            # Transition to employment
+            to_emp = (se_shocks .> ηSE.(se_wages) .* DT .+ δSE * DT) .&
+                     (se_shocks .<= ηSE.(se_wages) .* DT .+ δSE * DT .+ λSE * DT)
+            if any(to_emp)
+                emp_indices = se_indices[to_emp]
+                current_values = SE.(se_wages[to_emp])
+                accept = E.(offers_G[emp_indices]) .>= current_values
+                
+                accepted_indices = emp_indices[accept]
+                EE[accepted_indices, t] .= 1.0
+                WW[accepted_indices, t] .= offers_G[accepted_indices]
+                DD[accepted_indices, t] .= 0.0
+                DE[accepted_indices, t] .= 1.0
+                VV[accepted_indices, t] .= E.(WW[accepted_indices, t])
+            end
+        end
+        
+    end # loop over time
+
+    time_index = collect(1:NPER)
+    ind_index = collect(1:num_individuals)
+
+    panel = DataFrame(
+        time=repeat(time_index, num_individuals),
+        id=transpose(repeat(ind_index, 1, NPER))[:],
+        lmstate=transpose(EE)[:],
+        chgstate=transpose(DE)[:],
+        income=transpose(WW)[:],
+        duration=transpose(DD)[:],
+        value=transpose(VV)[:]
+    )
+
+    return panel
+
+end # function
+

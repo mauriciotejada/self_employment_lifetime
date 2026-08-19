@@ -1,0 +1,35 @@
+\begin{table}[!htp]
+    \centering
+    \begin{threeparttable}
+    \caption{Estimated Parameters}\label{tab:estimates}
+    %\resizebox{\textwidth}{!}{ % use this if the table is too large
+    \begin{tabular}{lccccccccc}\toprule
+    Parameter &\multicolumn{4}{c}{Men} &\multicolumn{4}{c}{Women} \\\cmidrule{2-9}
+    &\multicolumn{2}{c}{Unskilled} &\multicolumn{2}{c}{Skilled} &\multicolumn{2}{c}{Unskilled} &\multicolumn{2}{c}{Skilled} \\\cmidrule{2-9}
+    &Value &Std.Err. &Value &Std.Err. &Value &Std.Err. &Value &Std.Err. \\\midrule
+    $\lambda^u$ &0.129  &0.0041  &0.175  &0.0036  &0.067  &0.0012  &0.162  &0.0229  \\
+    $\lambda^e$ &0.056  &0.0051  &0.053  &0.0008  &0.02  &0.0026  &0.086  &0.0004  \\
+    $\lambda^s$ &0.119  &0.0054  &0.17  &0.0048  &0.254  &0.0165  &0.147  &0.0056  \\
+    $\delta^u$  &0.032  &0.0032  &0.032  &0.0015  &0.059  &0.0035  &0.052  &0.0051  \\
+    $\delta^e$  &0.066  &0.0013  &0.071  &0.0007  &0.064  &0.0019  &0.016  &0.0025  \\
+    $\delta^s$  &0.078  &0.0002  &0.104  &0.0011  &0.137  &0.006  &0.183  &0.0114  \\
+    $\eta^e_0$  &0.001  &0.0002  &0.005  &0.0001  &0.003  &0.0002  &0.003  &0.0002  \\
+    $\eta^s_0$  &0.0  &0.0  &0.0  &0.0  &0.0  &0.0002  &0.002  &0.0002  \\
+    $\eta^e_1$  &0.056  &0.0053  &0.057  &0.005  &0.071  &0.0039  &0.087  &0.0058  \\
+    $\eta^s_1$  &0.049 &0.0023 &0.06 &0.0028 &0.053 &0.0037 &0.058 &0.005 \\
+    $\mu_e$     &-0.375 &0.0324 &0.54 &0.0155 &-0.251 &0.0123 &0.33 &0.0175 \\
+    $\sigma_e$  &0.768 &0.0117 &0.711 &0.0056 &0.622 &0.0095 &0.704 &0.0069 \\
+    $\mu_s$     &-0.815 &0.0247 &-0.578 &0.0158 &-0.886 &0.0325 &-0.825 &0.0305 \\
+    $\sigma_s$  &0.887 &0.0055 &0.956 &0.0002 &0.9 &0.0054 &1.063 &0.0168 \\
+    $b$         &0.096 &0.0126 &0.132 &0.0111 &0.04 &0.0082 &0.107 &0.0109 \\
+    $\gamma$    &1.463 &0.0436 &0.658 &0.0075 &0.434 &0.0127 &0.473 &0.019 \\
+    \midrule
+    Loss &\multicolumn{2}{c}{33099} &\multicolumn{2}{c}{20477} &\multicolumn{2}{c}{18486} &\multicolumn{2}{c}{23244} \\
+    \bottomrule
+    \end{tabular}
+    \begin{tablenotes}
+    \small
+    \item \textsc{Note:} Standard errors are computed using the bootstrap method. In the estimation procedure, 15,000 individuals are simulated over a 50-year period. The discount rate $\rho$ is set to 0.1.
+    \end{tablenotes}
+    \end{threeparttable}
+\end{table}
