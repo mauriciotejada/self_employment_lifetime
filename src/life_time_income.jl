@@ -23,25 +23,23 @@ function life_time_income(simuldata, discrate, b;
 
 end
 
-function cumulative_value_gap(simuldata, discrate)
-    # 1. Calculate Average Value of Employment (V_EMP_Avg) for each time period
-    # Filter for Employed workers (lmstate == 1)
-    emp_data = simuldata[simuldata.lmstate .== 1, :]
-    avg_val_emp = combine(groupby(emp_data, :time), :value => mean => :v_emp_avg)
-
-    # 2. Filter for Self-Employed spells (lmstate == 2)
-    se_data = simuldata[simuldata.lmstate .== 2, [:id, :time, :value]]
-
-    # 3. Join with V_EMP_Avg to calculate the gap
-    se_data = leftjoin(se_data, avg_val_emp, on=:time)
-    
-    # Gap = V_SE (current value) - V_EMP_Avg
-    se_data.gap = se_data.value .- se_data.v_emp_avg
-    se_data.negative_gap = (se_data.value .- se_data.v_emp_avg) .< 0.0
-
-    # 4. Discount and Sum
+# The benchmark is the value of a wage job at the mean accepted wage, E(w̄), as
+# equation (12) of the paper states. Values are recomputed from the stored income
+# with the interpolated value functions passed in, so the same simulated careers
+# can be evaluated with the estimated value functions (Π^β, in which self-employment
+# pays y + βs) or with the value functions of the model re-solved at βs = 0
+# (Π^0, income only).
+#   S_fun, E_fun : interpolants of S(·) and E(·) on the income grid
+#   wbar         : mean accepted wage in the steady-state cross section
+# Returns one row per worker with at least one self-employment month:
+#   cum_gap      : discounted sum of S(y) − E(w̄) over self-employment months
+#   prop_neg_gap : share of self-employment months with S(y) < E(w̄), i.e. Π_k
+function cumulative_value_gap(simuldata, discrate, S_fun, E_fun, wbar)
+    se_data = simuldata[simuldata.lmstate .== 2.0, [:id, :time, :income]]
+    bench = E_fun(wbar)
+    se_data.gap = S_fun.(se_data.income) .- bench
+    se_data.negative_gap = se_data.gap .< 0.0
     se_data.discounted_gap = se_data.gap .* ((1.0 - (discrate * DT)) .^ se_data.time)
-
     return combine(groupby(se_data, :id),
                    :discounted_gap => sum => :cum_gap,
                    :negative_gap => mean => :prop_neg_gap)

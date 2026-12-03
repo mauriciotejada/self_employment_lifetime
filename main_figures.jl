@@ -39,7 +39,7 @@
 # ==================================================================== #
 
 using DelimitedFiles
-using OccupationalChoiceInequality
+using SelfEmploymentSearch
 using CairoMakie
 
 # Reading data

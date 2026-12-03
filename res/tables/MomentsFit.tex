@@ -2,51 +2,56 @@
     \centering
     \begin{threeparttable}
     \caption{Moments Fit} \label{tab:moments_fit}
+    \footnotesize
     \begin{tabular}{lccccccccc}\toprule
     Statistic &\multicolumn{4}{c}{Men} &\multicolumn{4}{c}{Women} \\\cmidrule{2-9}
     &\multicolumn{2}{c}{Unskilled} &\multicolumn{2}{c}{Skilled} &\multicolumn{2}{c}{Unskilled} &\multicolumn{2}{c}{Skilled} \\\cmidrule{2-9}
     &Model &Data &Model &Data &Model &Data &Model &Data \\\midrule
-    $np$ &0.047 &0.049 &0.061 &0.066 &0.425 &0.415 &0.179 &0.168 \\
-    $u$  &0.038 &0.036 &0.06 &0.054 &0.048 &0.059 &0.066 &0.068 \\
-    $e$  &0.575 &0.592 &0.651 &0.63 &0.415 &0.403 &0.669 &0.681 \\
-    $s$  &0.387 &0.372 &0.289 &0.316 &0.537 &0.538 &0.265 &0.251 \\
+    $np$ &0.064 &0.066 &0.027 &0.026 &0.413 &0.408 &0.114 &0.114 \\
+    $u$  &0.025 &0.037 &0.040 &0.057 &0.041 &0.061 &0.042 &0.066 \\
+    $e$  &0.591 &0.593 &0.643 &0.640 &0.442 &0.427 &0.709 &0.704 \\
+    $s$  &0.385 &0.370 &0.318 &0.303 &0.518 &0.512 &0.248 &0.230 \\
     %\midrule
-    $E[w|e]$  &3.325  &3.17  &6.553  &6.218  &3.01  &2.861  &5.712  &5.665  \\
-    $SD[w|e]$ &1.87  &1.897  &3.383  &4.544  &1.25  &1.698  &2.75  &3.499  \\
-    $P5[w|e]$ &0.811  &0.863  &2.437  &1.556  &0.671  &0.728  &2.365  &1.61  \\
-    $E[y|e]$  &3.07  &2.863  &5.09  &4.741  &2.934  &2.309  &4.224  &3.825  \\
-    $SD[y|e]$ &2.281  &3.596  &4.758  &6.985  &2.209  &2.854  &4.168  &4.223  \\
-    $P5[y|e]$ &0.336 &0.501 &0.305 &0.733 &0.296 &0.298 &0.23 &0.459 \\
+    $E[w|e]$  &3.239  &3.321  &7.092  &6.841  &3.016  &3.075  &6.071  &5.983  \\
+    $SD[w|e]$ &1.684  &1.929  &4.449  &4.656  &1.734  &1.750  &3.251  &3.455  \\
+    $P5[w|e]$ &0.692  &0.901  &1.292  &1.813  &0.725  &0.784  &1.537  &1.839  \\
+    $E[y|s]$  &3.440  &2.941  &5.538  &5.002  &2.828  &2.360  &4.699  &4.056  \\
+    $SD[y|s]$ &2.913  &2.786  &4.206  &5.246  &1.878  &2.177  &3.813  &3.959  \\
+    $P5[y|s]$ &0.333 &0.522 &0.545 &0.799 &0.448 &0.312 &0.303 &0.503 \\
     %\midrule
-    $E[t|u]$  &6.634 &2.991 &7.873 &4.307 &7.196 &3.562 &8.767 &4.43 \\
-    $SD[t|u]$ &6.811 &3.556 &8.173 &4.093 &7.347 &3.819 &8.808 &4.22 \\
-    $E[t|e]$  &9.721 &10.278 &6.943 &8.184 &7.603 &7.052 &7.813 &8.713 \\
-    $SD[t|e]$ &10.386 &8.715 &7.706 &7.47 &8.417 &7.321 &8.467 &7.643 \\
-    $E[t|s]$  &9.606 &12.507 &7.431 &9.183 &8.489 &9.29 &5.405 &7.265 \\
-    $SD[t|s]$ &10.901 &9.618 &10.157 &8.021 &10.297 &9.08 &7.852 &7.123 \\
+    $E[t|u]$  &3.319 &3.165 &4.189 &4.362 &3.805 &3.633 &3.946 &4.535 \\
+    $SD[t|u]$ &3.693 &3.674 &4.464 &4.081 &4.190 &3.871 &4.328 &4.242 \\
+    $E[t|e]$  &8.254 &10.418 &7.210 &8.945 &5.992 &7.463 &7.540 &9.557 \\
+    $SD[t|e]$ &9.506 &8.592 &8.671 &7.550 &7.787 &7.206 &8.821 &7.731 \\
+    $E[t|s]$  &9.487 &12.636 &7.375 &9.634 &8.243 &9.559 &5.853 &7.848 \\
+    $SD[t|s]$ &10.545 &9.530 &9.218 &7.907 &9.579 &8.926 &7.926 &7.134 \\
     %\midrule
-    $Pr[u|u]$ &0.885 &0.884 &0.891 &0.902 &0.894 &0.901 &0.9 &0.913 \\
-    $Pr[e|u]$ &0.078 &0.077 &0.07 &0.057 &0.053 &0.045 &0.056 &0.047 \\
-    $Pr[s|u]$ &0.037 &0.039 &0.039 &0.041 &0.053 &0.054 &0.043 &0.04 \\
-    $Pr[u|e]$ &0.005 &0.004 &0.008 &0.004 &0.008 &0.005 &0.007 &0.003 \\
-    $Pr[e|e]$ &0.991 &0.983 &0.987 &0.988 &0.985 &0.984 &0.991 &0.993 \\
-    $Pr[s|e]$ &0.004 &0.012 &0.004 &0.008 &0.007 &0.01 &0.002 &0.004 \\
-    $Pr[u|s]$ &0.004 &0.003 &0.004 &0.004 &0.004 &0.003 &0.006 &0.008 \\
-    $Pr[e|s]$ &0.008 &0.02 &0.014 &0.018 &0.008 &0.01 &0.01 &0.018 \\
-    $Pr[s|s]$ &0.988 &0.978 &0.982 &0.978 &0.987 &0.986 &0.984 &0.974 \\
+    $Pr[u_{12}|u]$ &0.043 &0.041 &0.081 &0.077 &0.063 &0.051 &0.068 &0.061 \\
+    $Pr[e|u,\,e \cup s]$ &0.676 &0.643 &0.616 &0.606 &0.458 &0.476 &0.614 &0.597 \\
+    $Pr[s|u,\,e \cup s]$ &0.324 &0.357 &0.384 &0.394 &0.542 &0.524 &0.386 &0.403 \\
+    $Pr[u|e]$ &0.022 &0.027 &0.035 &0.026 &0.041 &0.035 &0.032 &0.019 \\
+    $Pr[e|e]$ &0.906 &0.848 &0.893 &0.890 &0.848 &0.855 &0.910 &0.935 \\
+    $Pr[s|e]$ &0.072 &0.125 &0.071 &0.084 &0.111 &0.110 &0.058 &0.045 \\
+    $Pr[u|s]$ &0.027 &0.019 &0.038 &0.035 &0.035 &0.026 &0.060 &0.055 \\
+    $Pr[e|s]$ &0.105 &0.198 &0.148 &0.188 &0.096 &0.119 &0.164 &0.206 \\
+    $Pr[s|s]$ &0.868 &0.782 &0.814 &0.777 &0.869 &0.855 &0.776 &0.739 \\
     %\midrule
-    $E[t|e,w \in M1]$ &6.306 &9.842 &4.767 &5.23 &5.406 &6.583 &5.281 &5.274 \\
-    $E[t|e,w \in M2]$ &13.138 &11.123 &9.121 &9.074 &9.801 &9.308 &10.345 &10.245 \\
-    $E[t|s,y \in M1]$ &4.711 &11.661 &2.254 &7.937 &3.572 &9.027 &1.831 &6.16 \\
-    $E[t|s,y \in M2]$ &14.501 &13.684 &12.607 &9.791 &13.405 &9.653 &8.979 &7.814 \\
+    $Pr[u|e,w < w^{median}]$ &0.024 &0.037 &0.042 &0.037 &0.048 &0.045 &0.039 &0.026 \\
+    $Pr[u|e,w > w^{median}]$ &0.020 &0.017 &0.028 &0.015 &0.034 &0.026 &0.025 &0.013 \\
+    $Pr[u|s,y < y^{median}]$ &0.030 &0.023 &0.050 &0.046 &0.041 &0.029 &0.082 &0.071 \\
+    $Pr[u|s,y > y^{median}]$ &0.023 &0.015 &0.027 &0.023 &0.029 &0.024 &0.038 &0.040 \\
     %\midrule
-    $E[\Delta w | e]$ &0.003 &0.003 &0.002 &0.004 &0.001 &0.004 &0.003 &0.003 \\
-    $E[\Delta y | s]$ &0.008 &0.007 &0.042 &0.007 &0.016 &0.007 &0.034 &0.006 \\
+    $E[\Delta \ln w | e]$ &0.003 &0.008 &0.008 &0.004 &0.011 &0.015 &0.011 &0.013 \\
+    $E[\Delta \ln y | s]$ &0.029 &$-0.004$ &0.019 &0.011 &0.017 &0.000 &0.031 &$-0.002$ \\
+    %\midrule
+    $Pr[y^{\prime}<w \,|\, e \to s]$ &0.535 &0.589 &0.490 &0.595 &0.485 &0.559 &0.597 &0.662 \\
+    $Med[\log(y^{\prime}/w) \,|\, e \to s]$ &$-0.036$ &$-0.121$ &0.012 &$-0.218$ &0.013 &$-0.086$ &$-0.113$ &$-0.260$ \\
+    $Med[\log(w^{\prime}/y) \,|\, s \to e]$ &0.486 &0.101 &0.610 &0.174 &0.477 &0.153 &0.698 &0.185 \\
     \bottomrule
     \end{tabular}
     \begin{tablenotes}
-    \small
-    \item \textsc{Note:} $M1$ and $M2$ represent below and above the median, respectively.
+    \footnotesize
+    \item \textsc{Note:} Transition probabilities ($Pr[\cdot|\cdot]$) and the mean change in log hourly income of stayers ($E[\Delta \ln w|e]$, $E[\Delta \ln y|s]$) are annual: between interviews twelve months apart in the data and between simulated cross sections twelve months apart in the model. $Pr[u_{12}|u]$ is the share of the unemployed still in the same spell a year later (in the data, searching for at least 52 weeks at the second interview); $Pr[e|u,\,e \cup s]$ and $Pr[s|u,\,e \cup s]$ are the destinations of the unemployed who work a year later. $Pr[u|e,\cdot]$ and $Pr[u|s,\cdot]$ are the annual separation rates into unemployment below and above the median income of the state at the first date. All changes in log income are net of the change in the mean log income of the state (for movers, the average of the two states) between the two dates. $E[\cdot]$ and $SD[\cdot]$ are the mean and standard deviation of hourly income or of elapsed duration, and $P5$ is the mean of the bottom five percent of incomes. $E[w|e]$, $SD[w|e]$, $E[y|s]$, and $SD[y|s]$ leave out the top 0.1 percent of incomes of each state, in the data and in the model. The last three rows describe workers who move between wage employment and self-employment within the year: the share of moves into self-employment taken at a cut in hourly income, and the median change in log hourly income of movers in each direction.
     \end{tablenotes}
     \end{threeparttable}
 \end{table}

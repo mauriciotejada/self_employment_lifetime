@@ -1,14 +1,35 @@
+# Draws `n` offers from `dist` and redraws every offer the worker would reject
+# out of unemployment, i.e. every draw x with value(x) < U. The result is a sample
+# from the offer distribution truncated at the reservation value, which is the
+# income distribution of workers who have just accepted a job out of unemployment.
+function draw_accepted_offers(dist, value, U, n::Int; max_rounds::Int = 10_000)
+    draws = rand(dist, n)
+    rejected = findall(value.(draws) .< U)
+    rounds = 0
+    while !isempty(rejected)
+        rounds += 1
+        rounds > max_rounds && error("draw_accepted_offers: no acceptable offer after $max_rounds rounds; " *
+                                     "the acceptance probability is (numerically) zero.")
+        draws[rejected] .= rand(dist, length(rejected))
+        rejected = rejected[value.(draws[rejected]) .< U]
+    end
+    return draws
+end
+
 function simulate_model_participants(
-    m::SearchModel, 
+    m::SearchModel,
     sol::NamedTuple;
     num_individuals::Int = NIND,
     flag_seed::Bool = true,
-    initial_state = "U"
+    initial_state = "U",
+    sim_seed::Int = MY_SEED,
+    alt_duration::Bool = false   # also return `duration_alt` (see the end of the function)
 )
 
-    # Set seed
+    # Set seed. `sim_seed` defaults to MY_SEED, so every existing call is unchanged;
+    # the keyword is for diagnostics of simulation noise.
     if flag_seed
-        Random.seed!(MY_SEED)
+        Random.seed!(sim_seed)
     end
 
     # Unpacking parameters
@@ -42,17 +63,21 @@ function simulate_model_participants(
         WW[:, 1] .= b
         DD[:, 1] .= 0.0
         VV[:, 1] .= U
+    # Initial draws for the "E" and "SE" starts are screened with the same acceptance
+    # rule used for offers received in unemployment (E(w) >= U, SE(y) >= U), so the
+    # starting cohort excludes jobs and businesses no worker in the model would accept
+    # out of unemployment. The "U" branch needs no such screen.
     elseif initial_state == "E"
         EE[:, 1] .= 1.0
         DE[:, 1] .= 0.0
-        wages_init = rand(GT, num_individuals)
+        wages_init = draw_accepted_offers(GT, E, U, num_individuals)
         WW[:, 1] .= wages_init
         DD[:, 1] .= 0.0
         VV[:, 1] .= E.(wages_init)
     elseif initial_state == "SE"
         EE[:, 1] .= 2.0
         DE[:, 1] .= 0.0
-        wages_init = rand(RT, num_individuals)
+        wages_init = draw_accepted_offers(RT, SE, U, num_individuals)
         WW[:, 1] .= wages_init
         DD[:, 1] .= 0.0
         VV[:, 1] .= SE.(wages_init)
@@ -161,6 +186,8 @@ function simulate_model_participants(
                 accepted_indices = move_indices[accept]
                 EE[accepted_indices, t] .= 1.0
                 WW[accepted_indices, t] .= offers_G[accepted_indices]
+                # A job-to-job move is a change of employer, so the wage-employment duration
+                # RESETS (job tenure). The time-in-wage-employment alternative is `duration_alt`.
                 DD[accepted_indices, t] .= 0.0
                 DE[accepted_indices, t] .= 1.0
                 VV[accepted_indices, t] .= E.(WW[accepted_indices, t])
@@ -196,7 +223,12 @@ function simulate_model_participants(
                 accepted_indices = move_indices[accept]
                 EE[accepted_indices, t] .= 2.0
                 WW[accepted_indices, t] .= offers_R[accepted_indices]
-                DD[accepted_indices, t] .= 0.0
+                # Moving to a better self-employment activity does NOT reset the duration
+                # (DD is left as is, unlike the wage-employment branch above). The self-employed
+                # do not distinguish activities; they report how long they have been self-employed,
+                # so the model counterpart is the time since the worker entered self-employment,
+                # whatever the income changes within it. The activity-tenure alternative (reset
+                # on every upgrade) is `duration_alt`.
                 DE[accepted_indices, t] .= 1.0
                 VV[accepted_indices, t] .= SE.(WW[accepted_indices, t])
             end
@@ -232,6 +264,25 @@ function simulate_model_participants(
         duration=transpose(DD)[:],
         value=transpose(VV)[:]
     )
+
+    # `duration_alt` is the opposite convention within each state, for
+    # reporting (not targeted). `duration` (targeted) is job tenure in wage employment (resets
+    # on a job-to-job move) and time in the state in self-employment (no reset on an upgrade).
+    # `duration_alt` is time in the state in wage employment and activity tenure in
+    # self-employment (resets on an upgrade). Both reset on every change of state; they agree
+    # in unemployment. Built from the state and move records, so the simulation is unchanged.
+    # Off by default: one more column costs about 0.7 GB at 150,000 careers.
+    if alt_duration
+        DA = similar(DD)
+        DA[:, 1] .= 0.0
+        for t in 2:NPER
+            for i in 1:num_individuals
+                restart = (EE[i, t] != EE[i, t-1]) || (EE[i, t] == 2.0 && DE[i, t] == 1.0)
+                DA[i, t] = restart ? 0.0 : DA[i, t-1] + 1.0
+            end
+        end
+        panel.duration_alt = transpose(DA)[:]
+    end
 
     return panel
 

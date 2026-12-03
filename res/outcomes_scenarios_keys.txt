@@ -1,0 +1,10 @@
+benchmark
+no_se
+no_step
+se_from_u
+fallback
+no_amenity
+lam10
+lam25
+yse10
+yse25

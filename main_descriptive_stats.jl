@@ -10,9 +10,8 @@
 ## Outputs : two text files in `res/`:
 ##             descriptive_stats.txt     (16 × 4, per worker type)
 ##             transition_matrices.txt   (12 × 3, four 3×3 matrices stacked)
-## See `notes/descriptive_stats.md` for the row/column layout of each file.
 
-using OccupationalChoiceInequality
+using SelfEmploymentSearch
 using DelimitedFiles, Statistics
 
 # Reading data

@@ -10,6 +10,7 @@ function trans(x)
     y[14] = exp(x[14])
     y[15] = x[15]
     y[16] = exp(x[16])
+    y[17] = x[17]   # βs, unrestricted sign
 
     return y
     
@@ -28,6 +29,7 @@ function inv_trans(x)
     y[14] = log(x[14])
     y[15] = x[15]
     y[16] = log(x[16])
+    y[17] = x[17]   # βs, unrestricted sign
     return y
 
 end # function

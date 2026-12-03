@@ -8,7 +8,8 @@ TBW
 function solve_model(
     m::SearchModel;
     flag_print_iter::Bool = true,
-    anderson_mixing::Bool = true
+    anderson_mixing::Bool = true,
+    tol::Float64 = TOL   # stopping tolerance on the Bellman residual
 )
 
     # Starting iteration parameters
@@ -16,7 +17,7 @@ function solve_model(
     count_iter = 1
 
     # Unpacking parameters
-    @unpack λU, λE, λSE, δU, δE, δSE, ηE, ηSE, γ, Gdist, Rdist, Qdist, b, ρ, xgrid, N = m
+    @unpack λU, λE, λSE, δU, δE, δSE, ηE, ηSE, γ, Gdist, Rdist, Qdist, b, βs, ρ, xgrid, N = m
 
     # grids
     w = xgrid
@@ -41,7 +42,7 @@ function solve_model(
     anderson_history_V = Vector{Vector{Float64}}()
     anderson_history_G = Vector{Vector{Float64}}()
     
-    while diff_val > TOL
+    while diff_val > tol
 
         # Update value functions with vectorized operations
         U_1 = ( b + λU * sum(max.(E_0, U_0 * ones_N) .* Pr_G) +
@@ -56,10 +57,21 @@ function solve_model(
             E_1[i] = (w[i] + λE * sum(max.(E_0, E_0[i] * ones_N) .* Pr_G) + ηE_vals[i] * U_0 + 
                      δE * sum(max.(SE_0, E_0[i] * ones_N) .* Pr_R) ) / (ρ + λE + δE + ηE_vals[i])
 
-            SE_1[i] = (y[i] + λSE * sum(max.(E_0, SE_0[i] * ones_N) .* Pr_G) + ηSE_vals[i] * U_0 + 
+            # Flow payoff of self-employment is y + βs.
+            SE_1[i] = (y[i] + βs + λSE * sum(max.(E_0, SE_0[i] * ones_N) .* Pr_G) + ηSE_vals[i] * U_0 + 
                     δSE * sum(max.(SE_0, SE_0[i] * ones_N) .* Pr_R)  ) / (ρ + λSE + δSE + ηSE_vals[i])
         end
 
+        # diff_val is the Bellman residual max|T(V) − V| at the current guess, BEFORE mixing.
+        # Measuring it after mixing instead (with simple mixing, (1 − STEP)·|T(V) − V| =
+        # 0.25·|T(V) − V|) would stop the loop at an actual residual of 4·TOL, not TOL.
+        diff_val = maximum([abs(U_1 - U_0); abs.(E_1 - E_0); abs.(SE_1 - SE_0)])
+
+        # Note (audit 2026-11-22): as written, the Anderson branch below never runs. Its
+        # history is filled only inside the branch, which requires a history of length 2
+        # or more, so every iteration takes simple mixing with STEP. Activating it would
+        # change the iteration path; the residual-based stopping rule above bounds the
+        # accuracy of the result either way.
         if anderson_mixing
 
             # Combine solution vector for Anderson mixing
@@ -137,8 +149,7 @@ function solve_model(
         # Update iteration counter
         count_iter += 1
 
-        # Check convergence
-        diff_val = maximum([abs(U_1 - U_0); abs.(E_1 - E_0); abs.(SE_1 - SE_0)])
+        # Check convergence: diff_val (the residual before mixing) is computed above.
 
         # Print iteration
         if flag_print_iter

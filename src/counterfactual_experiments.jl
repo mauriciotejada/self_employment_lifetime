@@ -8,37 +8,8 @@ function counterfactual_experiments(model_parameters,
 
     # starting_state: U, E, SE
 
-    # Set the model definition
-        model = SearchModel(
-        # Mobility Parameters
-        λU    = model_parameters[1],
-        λE    = model_parameters[2],
-        λSE   = model_parameters[3],
-        δU    = model_parameters[4],
-        δE    = model_parameters[5],
-        δSE   = model_parameters[6],
-        ηE_0  = model_parameters[7],
-        ηSE_0 = model_parameters[8],
-        ηE_1  = model_parameters[9],
-        ηSE_1 = model_parameters[10],
-
-        # Earnings Parameters
-        μE    = model_parameters[11],
-        σE    = model_parameters[12],
-        μSE   = model_parameters[13],
-        σSE   = model_parameters[14],
-        b     = model_parameters[15],
-
-        # Value of non participation
-        γ     = model_parameters[16],
-
-        # Discount rate
-        ρ = fixed_parameters[1],
-
-        # Grids
-        N = Int(global_parameters[1]),
-        xmax = global_parameters[2]
-    )
+    # Set the model definition (the parameter vector has 17 elements, βs last)
+    model = search_model_from_vector(model_parameters, fixed_parameters, global_parameters)
 
     # Solving model
     model_sol = solve_model(model, flag_print_iter=flag_print_sol_iter)
@@ -56,7 +27,9 @@ function counterfactual_experiments(model_parameters,
     end
 
     # Moments of simulated data
-    mom_model = compute_moments_model(model_sim, model_sol.NPrate)
+    # Untrimmed (top_trim = 0.0): rows 5, 6, 8, 9 are reported as the mean and SD of
+    # income in each scenario (main_counterfactual.jl, rows 5-8).
+    mom_model = compute_moments_model(model_sim, model_sol.NPrate; top_trim = 0.0)
 
     # Lifetime income
     cross_sec_inc = life_time_income(model_sim, fixed_parameters[1], model_parameters[15])
@@ -70,11 +43,38 @@ function counterfactual_experiments(model_parameters,
             model_sim = innerjoin(model_sim, classify_se_paths(model_sim), on = :id)
         end
 
-        # Calcualting gaps in value to categorize in SE of necesity or SE of opportunity
-        gaps = cumulative_value_gap(model_sim, fixed_parameters[1])
-        model_sim = innerjoin(model_sim, gaps, on=:id)
-        model_sim.subsistence = model_sim.cum_gap .< 0
-        #model_sim.opportunity = model_sim.cum_gap .> 0
+        # Low-value share of self-employment time.
+        # Benchmark job: a wage job at the mean accepted wage of the terminal cross
+        # section, E(w̄). Π^β (`prop_neg_gap`) uses the estimated value functions,
+        # in which self-employment pays y + βs. Π^0 (`prop_neg_gap0`) evaluates the
+        # SAME simulated careers with the value functions of the model re-solved at
+        # βs = 0, so that positions are compared on income alone. Their difference
+        # is the share of self-employment time that is low-value in income but held
+        # for the non-pecuniary value of self-employment.
+        wbar  = mean(model_sim.income[(model_sim.time .== NPER) .& (model_sim.lmstate .== 1.0)])
+        E_fun = LinearInterpolation(model.xgrid, model_sol.E,  extrapolation_bc=Line())
+        S_fun = LinearInterpolation(model.xgrid, model_sol.SE, extrapolation_bc=Line())
+        gaps  = cumulative_value_gap(model_sim, fixed_parameters[1], S_fun, E_fun, wbar)
+
+        param0 = vcat(vec(model_parameters)[1:16], 0.0)
+        sol0 = solve_model(search_model_from_vector(param0, fixed_parameters, global_parameters),
+                           flag_print_iter=flag_print_sol_iter)
+        sol0.conv || println("Model with βs = 0 did not converge")
+        E0_fun = LinearInterpolation(model.xgrid, sol0.E,  extrapolation_bc=Line())
+        S0_fun = LinearInterpolation(model.xgrid, sol0.SE, extrapolation_bc=Line())
+        gaps0  = cumulative_value_gap(model_sim, fixed_parameters[1], S0_fun, E0_fun, wbar)
+        rename!(gaps0, :cum_gap => :cum_gap0, :prop_neg_gap => :prop_neg_gap0)
+
+        # LEFT joins, so careers that are never self-employed stay in the benchmark
+        # sample: `gaps` has one row per worker with at least one self-employment month,
+        # and an inner join would drop every other worker from all benchmark statistics
+        # (lifetime income, inequality, and the mean hourly income that scales every EV).
+        # For those workers the gap columns are `missing`; the low-value shares and the
+        # subsistence share are averaged over workers with self-employment months
+        # (`skipmissing` in main_lifetime.jl and main_counterfactual.jl).
+        model_sim = leftjoin(model_sim, gaps, on=:id, order=:left)
+        model_sim = leftjoin(model_sim, gaps0, on=:id, order=:left)
+        model_sim.subsistence = model_sim.cum_gap .< 0   # missing for never-self-employed workers
     end
 
     # Panel
@@ -115,9 +115,14 @@ function counterfactual_experiments(model_parameters,
         _temp_3 = 0.0
     end
 
-    welfare[1] = mom_model[1] * _temp_1 +
-                 mom_model[2] * _temp_2 +
-                 mom_model[3] * _temp_3
+    # The weights are the state shares of participants, `mom_model[2:4]` (u, e, se);
+    # `mom_model[1]` is the non-participation rate (see `compute_moments_model`), so it
+    # does not belong here. This feeds only the `welfare` column and row 26 of the
+    # `outcomes_*.txt` files; the welfare reported in the paper comes from
+    # `welfare_measure` below.
+    welfare[1] = mom_model[2] * _temp_1 +
+                 mom_model[3] * _temp_2 +
+                 mom_model[4] * _temp_3
 
     welfare[2] = _temp_1 # 100
     welfare[3] = _temp_2 # 101
@@ -132,10 +137,44 @@ function counterfactual_experiments(model_parameters,
     #    cross_sec_inc2=income2, life_time_inc=cross_sec_inc, welfare=welfare,
     #    first_job_se = first_job_se, most_spells_se = most_spells_se)
 
-    return (stats=mom_model, modsol=model_sol, data=model_sim)
+    return (stats=mom_model, modsol=model_sol, data=model_sim,
+            welfare_ex_ante=ex_ante_welfare(model, model_sol.U), U=model_sol.U)
     #return model_sim
 
 end
+
+# Ex-ante welfare, measured BEFORE the participation decision, so that it is defined on the
+# same population in every scenario (the welfare measure above conditions on
+# participants, whose composition changes when self-employment is removed).
+#
+# A worker draws the flow value of non-market activity z ~ Q and participates
+# iff z <= ρU. Non-participation is worth z/ρ, participation is worth U (every
+# career starts in unemployment). Ex-ante welfare is therefore
+#
+#     W = E[ max{ z/ρ , U } ].
+#
+# In the code Q = Exponential(1/γ) (see `src/model_type.jl`), an exponential
+# with MEAN θ = 1/γ, so P(z > a) = exp(-a/θ) and E[z·1{z > a}] = exp(-a/θ)(a + θ):
+#
+#     W = U·(1 - exp(-ρU/θ)) + (1/ρ)·exp(-ρU/θ)·(ρU + θ)
+#       = U + (θ/ρ)·exp(-ρU/θ).
+#
+# exp(-ρU/θ) is the non-participation rate, `NPrate` in `solve_model`.
+function ex_ante_welfare(m::SearchModel, U::Float64)
+    θ = 1.0 / m.γ
+    return U + (θ / m.ρ) * exp(-m.ρ * U / θ)
+end
+
+# Equivalent variation in flow income (US$ per hour) of moving from the benchmark to a scenario.
+# Adding a constant flow Δ to income in EVERY state (unemployment, wage
+# employment, self-employment and non-participation) raises every value
+# function by Δ/ρ and changes no decision, so the flow transfer that makes a
+# benchmark worker exactly as well off as in the scenario is
+#
+#     EV = ρ·(W_scenario - W_benchmark),
+#
+# with no need to re-solve the model. Negative values are losses.
+equivalent_variation(W_scenario, W_benchmark, ρ) = ρ * (W_scenario - W_benchmark)
 
 function starting_se_versus_e(db, mean_year = false)
 

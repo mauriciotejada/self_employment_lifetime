@@ -8,9 +8,23 @@
 ## Inputs  : estimated parameters in `res/param_<type>.txt`, plus shared
 ##           `res/fixed_param.txt` and `res/global_param.txt`.
 ## Outputs : four PDF plots per worker type under `res/plots/`.
+##
+## Additional outputs, per worker type:
+##   res/plots/<type>_prob_employee_by_start.pdf   one figure, three lines: the
+##       probability of holding a wage job by years since starting in wage
+##       employment, in self-employment, or in unemployment, all aligned on one
+##       time origin (the start of the spell). Two single-line figures,
+##       `<type>_prob_employee.pdf` and `<type>_prob_exit_to_employee.pdf`, are
+##       also written; their time origin is years since labor-market entry
+##       instead, so their self-employment line does not coincide with the
+##       combined figure's.
+##   res/prob_employee_by_start_<type>.txt         the plotted series, 50 × 3
+##       (rows = years 1..50; cols = start in E, start in SE, start in U).
+## and, across types:
+##   res/convergence_by_start.txt                  4 × 5, see the end of the loop.
 
 using CSV
-using OccupationalChoiceInequality
+using SelfEmploymentSearch
 using DataFrames
 using Statistics
 using DelimitedFiles
@@ -51,6 +65,19 @@ population = Int.(round.(total_ind*[prop_sk_m, prop_usk_m, prop_sk_w, prop_usk_w
 # Full database initialization
 db_agg = DataFrame()
 
+# Summary of the combined figure, one row per worker type
+# (in `labs` order). Columns:
+#   1  P(wage job) one year after starting in wage employment
+#   2  P(wage job) one year after starting in self-employment
+#   3  P(wage job) one year after starting in unemployment
+#   4  first year in which |start-in-E − start-in-SE| < conv_tol
+#   5  first year in which |start-in-U − start-in-SE| < conv_tol
+# A gap that never falls below the tolerance within the 50 simulated years is
+# recorded as NaN.
+conv_tol = 0.02
+conv_by_start = fill(NaN64, length(labs), 5)
+first_year_below(gap, tol) = (k = findfirst(<(tol), abs.(gap)); isnothing(k) ? NaN64 : Float64(k))
+
 for i in eachindex(labs)
 
     label_type = labs[i]
@@ -65,6 +92,9 @@ for i in eachindex(labs)
     # Benchmark simulation: everyone starts unemployed, so the first job is
     # determined by the model (drives the SE-vs-E split used in the plots).
     # The SE/E initial-state runs are kept for inspection but not plotted here.
+    # The SE/E initial-state runs draw initial incomes through the acceptance
+    # screen (see `src/simulate_model.jl`; it binds only for the E start) and
+    # are plotted, in the combined figure below.
     benchmark     = counterfactual_experiments(est_par, fix_par, global_par, 
                     starting_state = "U", 
                     aditional_variables=true,
@@ -74,10 +104,20 @@ for i in eachindex(labs)
                     starting_state = "SE",
                     aditional_variables=false,
                     num_individuals = population[i])
+    # Each initial-state panel (individuals × 600 months) is reduced to its
+    # annual series as soon as it is simulated and then released, so the
+    # driver fits in 16 GB.
+    res_se = evolution_dist_lms(init_state_se.data)
+    init_state_se = nothing
+    GC.gc()
+
     init_state_e  = counterfactual_experiments(est_par, fix_par, global_par, 
                     starting_state = "E",
                     aditional_variables=false,
                     num_individuals = population[i])
+    res_e = evolution_dist_lms(init_state_e.data)
+    init_state_e = nothing
+    GC.gc()
 
     # Split the benchmark panel by first-job status and aggregate to annual
     # series (income, std. income, state shares) for each group.
@@ -136,8 +176,7 @@ for i in eachindex(labs)
     # in U, SE, or E. Used to quantify how persistent the initial state is
     # (e.g. how fast SE starters transition into wage employment).
     res_u  = evolution_dist_lms(benchmark.data)
-    res_se = evolution_dist_lms(init_state_se.data)
-    res_e  = evolution_dist_lms(init_state_e.data)
+    # `res_se` and `res_e` are computed above, right after their simulations.
 
     # Absolute employment probability by starting state.
     plot_lines_versus_time(years[1:time_horizon],
@@ -160,12 +199,33 @@ for i in eachindex(labs)
         "res/plots/"*label_type*"_prob_exit_to_employee_relative.pdf"
     )
 
+    # ---- Combined figure ------------
+    # Probability of holding a wage job, by years since the worker started in
+    # each of the three states. All three series come from simulations that
+    # start everyone in the given state at t = 1, so they share one time
+    # origin; the E and SE starters hold a job/business accepted out of
+    # unemployment.
+    by_start = hcat(res_e.lms[:, 2], res_se.lms[:, 2], res_u.lms[:, 2])
+    writedlm("res/prob_employee_by_start_"*label_type*".txt", by_start)
+
+    plot_lines_versus_time(years[1:time_horizon],
+        by_start[1:time_horizon, :],
+        ["Starting as Employee", "Starting as Self-Employed", "Starting as Unemployed"],
+        "Years since start",
+        "Probability of being Employee",
+        limits = ylimits_prob,
+        "res/plots/"*label_type*"_prob_employee_by_start.pdf"
+    )
+
+    conv_by_start[i, 1:3] = by_start[1, :]
+    conv_by_start[i, 4] = first_year_below(by_start[:, 1] .- by_start[:, 2], conv_tol)
+    conv_by_start[i, 5] = first_year_below(by_start[:, 3] .- by_start[:, 2], conv_tol)
+    writedlm("res/convergence_by_start.txt", conv_by_start)
+
     # ---- Cross-sectional inequality at the terminal period ---------------
     # NPER is the last simulated month — take that cross section from each
     # simulation's panel.
     benchmark_ss     = benchmark.data[benchmark.data.time .== NPER, :]
-    init_state_se_ss = init_state_se.data[init_state_se.data.time .== NPER, :]
-    init_state_e_ss  = init_state_e.data[init_state_e.data.time .== NPER, :]
 
     # saving the database for aggregated results
     benchmark_ss.group .= label_type
@@ -189,10 +249,14 @@ for i in eachindex(labs)
     #   14    sample size
     #   15-17 income inequality ratios P90/P10, P90/P50, P50/P10
     #   18-20 lifetime_income inequality ratios P90/P10, P90/P50, P50/P10
+    #   21-22 mean, std of the low-value share Π^β (amenity-inclusive: values
+    #         at the estimated βs; benchmark job at the mean accepted wage)
+    #   23-24 mean, std of the low-value share Π^0 (income
+    #         only: value functions re-solved at βs = 0)
     # Note: inequality_ratio(x, top, bot) returns mean of top tail / mean of
     # bottom tail, not the strict quantile ratio.
     
-    res_ineq = zeros(Float64, 22, 3)
+    res_ineq = zeros(Float64, 24, 3)   # see row layout above
     db = (
         benchmark_ss,
         benchmark_ss[benchmark_ss.first_job_se .== 1.0, :],
@@ -229,13 +293,21 @@ for i in eachindex(labs)
         res_ineq[19, i] = inequality_ratio(db[i].lifetime_income, 0.9, 0.5)
         res_ineq[20, i] = inequality_ratio(db[i].lifetime_income, 0.5, 0.1)
 
-        # Self-employed who had at least one SE job that has a very low value
-        res_ineq[21, i] = mean(db[i].prop_neg_gap)
-        res_ineq[22, i] = std(db[i].prop_neg_gap)
+        # Low-value share of self-employment time, Π^β (amenity-inclusive)
+        # skipmissing: the shares are averaged over workers with self-employment months
+        res_ineq[21, i] = mean(skipmissing(db[i].prop_neg_gap))
+        res_ineq[22, i] = std(skipmissing(db[i].prop_neg_gap))
+        # Π^0 (income only, βs = 0 in the value functions)
+        res_ineq[23, i] = mean(skipmissing(db[i].prop_neg_gap0))
+        res_ineq[24, i] = std(skipmissing(db[i].prop_neg_gap0))
 
     end
 
     writedlm("res/inequality_"*label_type*".txt", res_ineq)
+
+    # Release the benchmark panel before the next type.
+    benchmark = nothing
+    GC.gc()
 
 end
 
@@ -244,7 +316,7 @@ end
 # Same three groups and same row layout as the per-type res_ineq above, just
 # computed over the concatenated terminal cross sections.
 # ---------------------------------------------------------------------------
-res_ineq_agg = zeros(Float64, 22, 3)
+res_ineq_agg = zeros(Float64, 24, 3)   # see row layout above
 db = (
     db_agg,
     db_agg[db_agg.first_job_se .== 1.0, :],
@@ -282,8 +354,10 @@ for i in 1:3
     res_ineq_agg[20, i] = inequality_ratio(db[i].lifetime_income, 0.5, 0.1)
     #res_ineq_agg[21, i] = mean(db[i].subsistence)
     #res_ineq_agg[22, i] = std(db[i].subsistence)
-    res_ineq_agg[21, i] = mean(db[i].prop_neg_gap)
-    res_ineq_agg[22, i] = std(db[i].prop_neg_gap)
+    res_ineq_agg[21, i] = mean(skipmissing(db[i].prop_neg_gap))
+    res_ineq_agg[22, i] = std(skipmissing(db[i].prop_neg_gap))
+    res_ineq_agg[23, i] = mean(skipmissing(db[i].prop_neg_gap0))   # Π^0
+    res_ineq_agg[24, i] = std(skipmissing(db[i].prop_neg_gap0))
 
 end
     

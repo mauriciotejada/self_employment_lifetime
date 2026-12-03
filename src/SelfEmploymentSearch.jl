@@ -1,4 +1,4 @@
-module OccupationalChoiceInequality
+module SelfEmploymentSearch
 
     # Dependencies
     using Parameters
@@ -26,37 +26,45 @@ module OccupationalChoiceInequality
     const TOL::Float64 = 1e-4
     const STEP::Float64 = 0.75
     const NPER::Int = 600
+    const NWIN::Int = 5     # cross-section pairs averaged in compute_moments_model (12 months apart, last five years)
+    const TOP_TRIM::Float64 = 0.001   # income above the 99.9th percentile of each state is left out of the mean and SD moments (rows 5-6, 8-9), in data and model
     const NIND::Int = 15000 # use for estimation, computational burden with nelder-mead
     const DT::Float64 = 1.0 / 12.0
     const MY_SEED::Int = 170678
 
     # Export types
-    export MAX_ITER, TOL, STEP, NPER, NIND, DT, MY_SEED    
+    export MAX_ITER, TOL, STEP, NPER, NWIN, TOP_TRIM, NIND, DT, MY_SEED    
 
-    export SearchModel, SearchModel_se_search
+    export SearchModel
+    export search_model_from_vector
 
     # export function
     export discrete_probability
     export solve_model
     export simulate_model_participants
     export starting_se_versus_e, evolution_dist_lms, welfare_measure, classify_se_paths
-    export compute_moments_model, compute_minimum_income
+    export ex_ante_welfare, equivalent_variation
+    export compute_moments_model
     export read_data, compute_moments_data, bootstrap_variance_of_moments
-    export loss_function,loss_function_se_search, 
-    trans, inv_trans, clear_loss_cache!
+    export loss_function, trans, inv_trans
+    export moment_weights
+    # Asymptotic standard errors (src/asymptotic_se.jl)
+    export simulated_moments, smm_jacobian, smm_sandwich, implied_values, delta_method
+    export JACOBIAN_SCALE, POSITIVE_PARAMS, PARAM_NAMES, IMPLIED_NAMES
     export plot_lines_versus_time
 
     # Export useful functions
-    export tab_table, tab_cross_table, recode, selif, gen_entropy, theil, mld, qtl4, qtl3, qtl2, 
-    decompose_ge, quartiles, quartiles_by_group, initial_param_log_normal, life_time_income,
-    counterfactual_experiments, gradient, jacobian, mean_bottom_percentile, inequality_ratio, annual_to_monthly,
-    decompose_ge_2, moving_average, cumulative_value_gap
+    export tab_table, tab_cross_table, qtl2, life_time_income,
+    counterfactual_experiments, mean_bottom_percentile, trim_top, inequality_ratio,
+    cumulative_value_gap
     # Inequality measures
-    export general_entropy, gini, create_group_indices, create_combined_groups
+    export general_entropy, gini
     
     export table_descriptive_stats, table_transition_matrices, table_estimated_params,
     table_implied_values, table_fit, tables_lifetime_cross_section,
     table_counterfactual_lm, table_counterfactual_ineq
+    # Generator of the headline and appendix scenario tables.
+    export table_scenarios
     
     # Contains
     include("model_type.jl")
@@ -69,12 +77,12 @@ module OccupationalChoiceInequality
     include("read_data.jl")
     include("compute_moments_data.jl")
     include("loss_function.jl")
+    include("estimation_weights.jl")   # shared W0
     include("transformations.jl")
-    include("initial_param_log_normal.jl")
     include("life_time_income.jl")
     include("counterfactual_experiments.jl")
-    include("derivatives.jl")
+    include("asymptotic_se.jl")        # sandwich SEs and delta method
     include("plots.jl")
     include("tables.jl")
 
-end # module OccupationalChoiceInequality
+end # module SelfEmploymentSearch
